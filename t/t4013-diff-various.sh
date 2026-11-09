@@ -626,6 +626,29 @@ test_expect_success 'diff-tree --stdin --patch -z --always with one empty diff' 
 	test_cmp_bin expect actual
 '
 
+test_expect_success 'diff-tree --stdin --patch -Z' '
+	cat oid1 >expect &&
+	echo >>expect &&
+	cat diff1 >>expect &&
+	printf "\0" >>expect &&
+	cat oid2 >>expect &&
+	echo >>expect &&
+	cat diff2 >>expect &&
+	printf "\0" >>expect &&
+	git diff-tree --stdin --patch -Z <commits >actual &&
+	test_cmp_bin expect actual
+'
+
+test_expect_success 'diff-tree --stdin --patch -Z --always with one empty diff' '
+	git rev-parse main >expect &&
+	printf "\0" >>expect &&
+	git rev-parse main~1 >>expect &&
+	cat diff1 >>expect &&
+	printf "\0" >>expect &&
+	git diff-tree --stdin --patch -Z --always <commits2 >actual &&
+	test_cmp_bin expect actual
+'
+
 test_expect_success 'show A B ... -- <pathspec>' '
 	# side touches dir/sub, file0, and file3
 	# main^ touches dir/sub, and file1
