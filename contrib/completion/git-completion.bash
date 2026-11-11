@@ -972,6 +972,17 @@ __git_refs ()
 #                --remote is only compatible with --mode=refs.
 __git_complete_refs ()
 {
+	if test "$cur" = H
+	then
+		local resolved
+		resolved=$(git symbolic-ref --quiet --short refs/H)
+		if test -n "$resolved"
+		then
+			COMPREPLY=( "$resolved" )
+			return
+		fi
+	fi
+
 	local remote= dwim= pfx= cur_="$cur" sfx=" " mode="refs"
 
 	while test $# != 0; do
