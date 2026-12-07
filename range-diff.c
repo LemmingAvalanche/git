@@ -24,7 +24,8 @@
 struct patch_util {
 	/* For the search for an exact match */
 	struct hashmap_entry e;
-	const char *diff, *patch;
+	const char *diff;
+	char *patch;
 
 	int i, shown;
 	int diffsize;
@@ -489,15 +490,51 @@ static struct diff_filespec *get_filespec(const struct git_hash_algo *algop,
 	return spec;
 }
 
-static void patch_diff(const char *a, const char *b,
+static void truncate_string(char *str, size_t offset, char *marker)
+{
+	*marker = str[offset];
+	str[offset] = '\0';
+}
+
+static void untruncate_string(char *str, size_t offset, char marker)
+{
+	str[offset] = marker;
+}
+
+static void patch_diff(struct patch_util *a,
+		       struct patch_util *b,
+		       bool show_metadata,
+		       bool show_diff,
 		       struct diff_options *diffopt)
 {
-	diff_queue(&diff_queued_diff,
-		   get_filespec(diffopt->repo->hash_algo, "a", a),
-		   get_filespec(diffopt->repo->hash_algo, "b", b));
+	if (show_metadata && show_diff) {
+		diff_queue(&diff_queued_diff,
+			   get_filespec(diffopt->repo->hash_algo, "a", a->patch),
+			   get_filespec(diffopt->repo->hash_algo, "b", b->patch));
 
-	diffcore_std(diffopt);
-	diff_flush(diffopt);
+		diffcore_std(diffopt);
+		diff_flush(diffopt);
+	} else if (show_metadata) {
+		char a_marker;
+		char b_marker;
+		truncate_string(a->patch, a->diff_offset, &a_marker);
+		truncate_string(b->patch, b->diff_offset, &b_marker);
+		diff_queue(&diff_queued_diff,
+			   get_filespec(diffopt->repo->hash_algo, "a", a->patch),
+			   get_filespec(diffopt->repo->hash_algo, "b", b->patch));
+
+		diffcore_std(diffopt);
+		diff_flush(diffopt);
+		untruncate_string(a->patch, a->diff_offset, a_marker);
+		untruncate_string(b->patch, b->diff_offset, b_marker);
+	} else if (show_diff) {
+		diff_queue(&diff_queued_diff,
+			   get_filespec(diffopt->repo->hash_algo, "a", a->diff),
+			   get_filespec(diffopt->repo->hash_algo, "b", b->diff));
+
+		diffcore_std(diffopt);
+		diff_flush(diffopt);
+	}
 }
 
 static const char *output_prefix_cb(struct diff_options *opt UNUSED, void *data)
@@ -571,8 +608,10 @@ static void output(struct string_list *a, struct string_list *b,
 			output_pair_header(&opts, patch_no_width,
 					   &buf, &dashes, a_util, b_util);
 			if (!(opts.output_format & DIFF_FORMAT_NO_OUTPUT))
-				patch_diff(a->items[b_util->matching].string,
-					   b->items[j].string, &opts);
+				patch_diff(a_util, b_util,
+					   range_diff_opts->show_metadata,
+					   range_diff_opts->show_diff,
+					   &opts);
 			a_util->shown = 1;
 			j++;
 		}

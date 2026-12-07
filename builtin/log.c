@@ -1515,6 +1515,8 @@ static void make_cover_letter(struct rev_info *rev, int use_separate_file,
 		 */
 		struct diff_options opts;
 		struct range_diff_options range_diff_opts = {
+			.show_metadata = 1,
+			.show_diff = 1,
 			.creation_factor = rev->creation_factor,
 			.dual_color = 1,
 			.max_memory = RANGE_DIFF_MAX_MEMORY_DEFAULT,
