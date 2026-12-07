@@ -17,6 +17,24 @@ N_("git range-diff [<options>] <base> <old-tip> <new-tip>"),
 NULL
 };
 
+struct show {
+	bool metadata;
+	bool diff;
+};
+
+static int show_all_cb(const struct option *option,
+		       const char *arg,
+		       int unset)
+{
+	struct show *data = option->value;
+
+	BUG_ON_OPT_NEG(unset);
+	BUG_ON_OPT_ARG(arg);
+	data->metadata = 1;
+	data->diff = 1;
+	return 0;
+}
+
 static int parse_max_memory(const struct option *opt, const char *arg, int unset)
 {
 	size_t *max_memory = opt->value;
@@ -38,6 +56,10 @@ int cmd_range_diff(int argc,
 		   struct repository *repo UNUSED)
 {
 	struct diff_options diffopt = { NULL };
+	struct show show = {
+		.metadata = 1,
+		.diff = 1,
+	};
 	struct strvec log_arg = STRVEC_INIT;
 	struct strvec diff_merges_arg = STRVEC_INIT;
 	struct range_diff_options range_diff_opts = {
@@ -68,6 +90,13 @@ int cmd_range_diff(int argc,
 			 N_("only emit output related to the first range")),
 		OPT_BOOL(0, "right-only", &right_only,
 			 N_("only emit output related to the second range")),
+		OPT_CALLBACK_F(0, "show-all", &show, NULL,
+			       N_("show both commit message and diff"),
+			       PARSE_OPT_NOARG | PARSE_OPT_NONEG, show_all_cb),
+		OPT_BOOL(0, "show-diff", &show.diff,
+			 N_("show the diff")),
+		OPT_BOOL(0, "show-metadata", &show.metadata,
+			 N_("show commit message and notes")),
 		OPT_END()
 	};
 	struct option *options;
@@ -186,6 +215,8 @@ int cmd_range_diff(int argc,
 	range_diff_opts.dual_color = simple_color < 1;
 	range_diff_opts.left_only = left_only;
 	range_diff_opts.right_only = right_only;
+	range_diff_opts.show_metadata = show.metadata;
+	range_diff_opts.show_diff = show.diff;
 	res = show_range_diff(range1.buf, range2.buf, &range_diff_opts);
 
 	strvec_clear(&log_arg);

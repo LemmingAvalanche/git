@@ -101,6 +101,26 @@ diff.
 	This flag is passed to the `git log` program
 	(see linkgit:git-log[1]) that generates the patches.
 
+`--show-all`::
+`--show-metadata`::
+`--no-show-metadata`::
+`--show-diff`::
+`--no-show-diff`::
+	Options for what parts of the range diff to show. The default is
+	`--show-all`.
++
+One of the negated options (`--no-*`) can be used to suppress parts of
+the output.
++
+--
+`--show-all`;;
+	Show both the commit message, notes, and diff proper.
+`--show-metadata`;;
+	Show the commit message and notes.
+`--show-diff`;;
+	Show the diff proper.
+--
+
 `<range1> <range2>`::
 	Compare the commits specified by the two ranges, where
 	_<range1>_ is considered an older version of _<range2>_.
