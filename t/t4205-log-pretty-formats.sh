@@ -31,7 +31,7 @@ commit_msg () {
 	fi
 }
 
-test_expect_success 'set up basic repos' '
+test_expect_success 'setup basic repos' '
 	>foo &&
 	>bar &&
 	git add foo &&
@@ -118,6 +118,21 @@ test_expect_success 'alias loop' '
 	test_must_fail git log --pretty=test-foo
 '
 
+test_expect_success 'log --format=%s --patch blank line between commit and diff' '
+	git log --format=%s -1 >expect &&
+	echo >>expect &&
+	git diff HEAD^ HEAD >>expect &&
+	git log --format=%s --patch -1 >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'log --pretty=format:%s --patch no blank line between commit and diff' '
+	git log --format=%s -1 >expect &&
+	git diff HEAD^ HEAD >>expect &&
+	git log --pretty=format:%s --patch -1 >actual &&
+	test_cmp expect actual
+'
+
 test_expect_success 'NUL separation' '
 	printf "add bar\0$(commit_msg)" >expected &&
 	git log -z --pretty="format:%s" >actual &&
@@ -138,12 +153,63 @@ test_expect_success 'NUL separation with --stat' '
 	test_cmp expected actual
 '
 
-test_expect_failure 'NUL termination with --stat' '
+test_expect_success 'NUL separation with --patch' '
+	diff0_part=$(git diff HEAD^ HEAD) &&
+	diff1_part=$(git diff-tree --no-commit-id --patch --root HEAD^) &&
+	printf "add bar\n${diff0_part}\n\0$(commit_msg)\n${diff1_part}\n" >expected &&
+	git log -z --patch --pretty="format:%s" >actual &&
+	test_cmp_bin expected actual
+'
+
+test_expect_success 'NUL separation with --format=medium --patch' '
+	git show HEAD >expected &&
+	printf "\0" >>expected &&
+	git show HEAD^ >>expected &&
+	git log -z --patch >actual &&
+	test_cmp_bin expected actual
+'
+
+test_expect_success 'NUL with -Z and --format=medium --patch' '
+	git show HEAD >expected &&
+	printf "\0" >>expected &&
+	git show HEAD^ >>expected &&
+	printf "\0" >>expected &&
+	git log -Z --patch >actual &&
+	test_cmp_bin expected actual
+'
+
+test_expect_success 'NUL and terminator behavior with -Z' '
+	git show HEAD >expected &&
+	printf "\0" >>expected &&
+	git show HEAD^ >>expected &&
+	printf "\0" >>expected &&
+	git log -Z --patch >actual &&
+	test_cmp_bin expected actual
+'
+
+test_expect_success '-Z --format=medium still uses terminator' '
+	git show HEAD >expected &&
+	printf "\0" >>expected &&
+	git show HEAD^ >>expected &&
+	printf "\0" >>expected &&
+	git log -Z --format=medium --patch >actual &&
+	test_cmp_bin expected actual
+'
+
+test_expect_success 'NUL termination with --stat' '
 	stat0_part=$(git diff --stat HEAD^ HEAD) &&
 	stat1_part=$(git diff-tree --no-commit-id --stat --root HEAD^) &&
 	printf "add bar\n$stat0_part\n\0$(commit_msg)\n$stat1_part\n\0" >expected &&
 	git log -z --stat --pretty="tformat:%s" >actual &&
 	test_cmp expected actual
+'
+
+test_expect_success 'NUL termination with --patch' '
+	diff0_part=$(git diff HEAD^ HEAD) &&
+	diff1_part=$(git diff-tree --no-commit-id --patch --root HEAD^) &&
+	printf "add bar\n${diff0_part}\n\0$(commit_msg)\n${diff1_part}\n\0" >expected &&
+	git log -z --patch --pretty="tformat:%s" >actual &&
+	test_cmp_bin expected actual
 '
 
 for p in short medium full fuller email raw
@@ -174,6 +240,63 @@ test_expect_success 'NUL termination with --reflog --pretty=oneline' '
 	# output another one
 	git log -z --pretty=oneline --reflog >actual &&
 	test_cmp expect actual
+'
+
+test_expect_success 'setup merge' '
+	original=$(git branch --show-current) &&
+	git checkout -b merge-branch &&
+	git checkout -b f &&
+	echo on-a-branch >feature.txt &&
+	git add feature.txt &&
+	test_commit --no-tag on-another-branch feature.txt &&
+	git checkout merge-branch &&
+	git merge --no-ff f &&
+	test_merge merge-commit --no-ff f &&
+	git checkout -b f1 &&
+	echo on-f1 >f1.txt &&
+	git add f1.txt &&
+	test_commit --no-tag f1 f1.txt &&
+	git checkout merge-branch &&
+	git checkout -b f2 &&
+	echo on-f2 >f2.txt &&
+	git add f2.txt &&
+	test_commit --no-tag f2 f2.txt &&
+	git checkout merge-branch &&
+	test_merge octopus-merge --no-ff f1 f2 &&
+	git branch -D f f1 f2 &&
+	git checkout "$original"
+'
+
+test_expect_success 'log --diff-merges' '
+	git log -1 merge-commit >expect &&
+	echo >>expect &&
+	git diff merge-commit^1 merge-commit >>expect &&
+	git log -1 --diff-merges=first-parent \
+		merge-commit >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'log --diff-merges NUL terminated' '
+	git log -1 --format=%s merge-commit >expect &&
+	git diff merge-commit^1 merge-commit >>expect &&
+	printf "\0" >>expect &&
+	git log -1 -z --format=%s --diff-merges=first-parent \
+		merge-commit >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'log --remerge-diff octopus merge' '
+	git log -1 octopus-merge >expect &&
+	echo "diff: warning: Skipping remerge-diff for octopus merges." \
+		>>expect &&
+	git log -1 --remerge-diff octopus-merge >actual &&
+	test_cmp expect actual
+'
+
+# Later tests depend on what tags you have
+test_expect_success 'setup: clean up --diff-merges' '
+	git tag -d merge-commit &&
+	git tag -d octopus-merge
 '
 
 test_expect_success 'setup more commits' '

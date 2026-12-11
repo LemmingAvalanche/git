@@ -590,6 +590,78 @@ test_expect_success 'diff-tree --stdin with pathspec' '
 	test_cmp expect actual
 '
 
+test_expect_success 'setup: diff-tree --stdin -z etc.' '
+	printf "%s" $(git rev-parse main~1) >oid1 &&
+	printf "%s" $(git rev-parse main~2) >oid2 &&
+	cat oid1 >commits &&
+	echo >>commits &&
+	cat oid2 >>commits &&
+	echo >>commits &&
+	test_line_count = 2 commits &&
+	git rev-parse main >commits2 &&
+	git rev-parse main~1 >>commits2 &&
+	test_line_count = 2 commits2 &&
+	git diff main~2 main~1 >diff1 &&
+	git diff main~3 main~2 >diff2
+'
+
+test_expect_success 'diff-tree --stdin --patch -z' '
+	cat oid1 >expect &&
+	printf "\0" >>expect &&
+	cat diff1 >>expect &&
+	cat oid2 >>expect &&
+	printf "\0" >>expect &&
+	cat diff2 >>expect &&
+	git diff-tree --stdin --patch -z <commits >actual &&
+	test_cmp_bin expect actual
+'
+
+test_expect_success 'diff-tree --stdin --patch -z --always with one empty diff' '
+	printf "%s" $(git rev-parse main) >expect &&
+	printf "\0" >>expect &&
+	printf "%s" $(git rev-parse main~1) >>expect &&
+	printf "\0" >>expect &&
+	cat diff1 >>expect &&
+	git diff-tree --stdin --patch -z --always <commits2 >actual &&
+	test_cmp_bin expect actual
+'
+
+test_expect_success 'diff-tree --stdin --patch -Z' '
+	cat oid1 >expect &&
+	echo >>expect &&
+	cat diff1 >>expect &&
+	printf "\0" >>expect &&
+	cat oid2 >>expect &&
+	echo >>expect &&
+	cat diff2 >>expect &&
+	printf "\0" >>expect &&
+	git diff-tree --stdin --patch -Z <commits >actual &&
+	test_cmp_bin expect actual
+'
+
+test_expect_success 'diff-tree --stdin --patch -Z --always with one empty diff' '
+	git rev-parse main >expect &&
+	printf "\0" >>expect &&
+	git rev-parse main~1 >>expect &&
+	cat diff1 >>expect &&
+	printf "\0" >>expect &&
+	git diff-tree --stdin --patch -Z --always <commits2 >actual &&
+	test_cmp_bin expect actual
+'
+
+test_expect_success 'diff-tree --stdin -Z' '
+	cat oid1 >expect &&
+	echo >>expect &&
+	git diff-tree main~2 main~1 >>expect &&
+	printf "\0" >>expect &&
+	cat oid2 >>expect &&
+	echo >>expect &&
+	git diff-tree main~3 main~2 >>expect &&
+	printf "\0" >>expect &&
+	git diff-tree --stdin -Z <commits >actual &&
+	test_cmp_bin expect actual
+'
+
 test_expect_success 'show A B ... -- <pathspec>' '
 	# side touches dir/sub, file0, and file3
 	# main^ touches dir/sub, and file1

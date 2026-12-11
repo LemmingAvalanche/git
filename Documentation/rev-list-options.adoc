@@ -399,6 +399,18 @@ This mode is only compatible with the `--objects`, `--boundary`, and
 `--missing` output options.
 endif::git-rev-list[]
 
+`-Z`::
+	Use NUL terminator to delimit records. The _record_ is the
+	commit and whatever extra information about it, like for example
+	`--patch` or `--stat`.
++
+Note that separator/terminator behavior is usually set when using
+`--pretty` or `--format`. These have no effect when this option is
+given.
++
+This does not imply `-z`, but `-z` can be passed as well in order to use
+_NUL_ internally for diff formats like `--raw` and `--numstat`.
+
 History Simplification
 ~~~~~~~~~~~~~~~~~~~~~~
 
