@@ -1024,4 +1024,95 @@ test_expect_success '--diff-merges' '
 	test_cmp expect actual
 '
 
+for opt in --show-all --show-diff --no-show-diff \
+		      --show-metadata --no-show-metadata
+do
+	test_expect_success "$opt smoketest" '
+		git range-diff "$opt" topic...renamed-file >/dev/null
+	'
+done
+
+test_expect_success '--show-all is the default' '
+	git range-diff --no-color --submodule=log \
+		topic...renamed-file >expect &&
+	git range-diff --no-color --submodule=log \
+		--show-all \
+		topic...renamed-file >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success '--no-show-metadata --no-show-diff --show-all' '
+	git range-diff --no-color --submodule=log \
+		topic...renamed-file >expect &&
+	git range-diff --no-color --submodule=log \
+		--no-show-metadata --no-show-diff \
+		--show-all \
+		topic...renamed-file >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success '--no-show-diff' '
+	# Adjusted based on "renamed file"
+	sed s/Z/\ /g >expect <<-EOF &&
+	1:  $(test_oid t1) = 1:  $(test_oid n1) s/5/A/
+	2:  $(test_oid t2) ! 2:  $(test_oid n2) s/4/A/
+	    @@ Metadata
+	    ZAuthor: Thomas Rast <trast@inf.ethz.ch>
+	    Z
+	    Z ## Commit message ##
+	    -    s/4/A/
+	    +    s/4/A/ + rename file
+	    Z
+	3:  $(test_oid t3) ! 3:  $(test_oid n3) s/11/B/
+	4:  $(test_oid t4) ! 4:  $(test_oid n4) s/12/B/
+	EOF
+	git range-diff --no-color --submodule=log --no-show-diff \
+		topic...renamed-file >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success '--no-show-metadata' '
+	# Adjusted based on "renamed file"
+	sed s/Z/\ /g >expect <<-EOF &&
+	1:  $(test_oid t1) = 1:  $(test_oid n1) s/5/A/
+	2:  $(test_oid t2) ! 2:  $(test_oid n2) s/4/A/
+	    @@
+	    - ## file ##
+	    + ## file => renamed-file ##
+	    Z@@
+	    Z 1
+	    Z 2
+	3:  $(test_oid t3) ! 3:  $(test_oid n3) s/11/B/
+	    @@
+	    - ## file ##
+	    -@@ file: A
+	    + ## renamed-file ##
+	    +@@ renamed-file: A
+	    Z 8
+	    Z 9
+	    Z 10
+	4:  $(test_oid t4) ! 4:  $(test_oid n4) s/12/B/
+	    @@
+	    - ## file ##
+	    -@@ file: A
+	    + ## renamed-file ##
+	    +@@ renamed-file: A
+	    Z 9
+	    Z 10
+	    Z B
+	EOF
+	git range-diff --no-color --submodule=log --no-show-metadata \
+		topic...renamed-file >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success '--no-show-metadata and --no-show-diff equals --no-patch' '
+	git range-diff --no-color --submodule=log --no-patch \
+		topic...renamed-file >expect &&
+	git range-diff --no-color --submodule=log --no-show-metadata \
+		--no-show-diff \
+		topic...renamed-file >actual &&
+	test_cmp expect actual
+'
+
 test_done

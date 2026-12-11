@@ -714,6 +714,8 @@ static void show_diff_of_diff(struct rev_info *opt)
 		struct diff_queue_struct dq;
 		struct diff_options opts;
 		struct range_diff_options range_diff_opts = {
+			.show_metadata = 1,
+			.show_diff = 1,
 			.creation_factor = opt->creation_factor,
 			.dual_color = 1,
 			.max_memory = RANGE_DIFF_MAX_MEMORY_DEFAULT,
